@@ -1,10 +1,11 @@
 
 import streamlit as st
 import pandas as pd
+import html
 
-# -----------------------------
-# ตั้งค่าหน้าเว็บ
-# -----------------------------
+# =====================================
+# PAGE CONFIG
+# =====================================
 st.set_page_config(
     page_title="STORE EQUIPMENT",
     page_icon="📦",
@@ -13,91 +14,130 @@ st.set_page_config(
 
 SHEET_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vSutaIbSQGZFtuj7el4sar2_iFPnD7jL1x2UAPxduc4YyD1Gw3UCY1SWUpQDbgEqoglU7a8Rk3iLj3s/pub?output=csv"
 
-# -----------------------------
-# ปรับแต่งตัวอักษรและสี
-# -----------------------------
+
+# =====================================
+# CUSTOM CSS
+# =====================================
 st.markdown("""
 <style>
-html, body, [class*="css"] {
-    color: #172033 !important;
-    font-family: Arial, sans-serif;
-}
-
 .stApp {
-    background-color: #F4F6F9;
-}
-
-p, label, span, div {
+    background: #F3F6FA;
     color: #172033;
 }
 
-h1, h2, h3 {
-    color: #142B45 !important;
-    font-weight: 800 !important;
+.block-container {
+    max-width: 1100px;
+    padding-top: 2rem;
+    padding-bottom: 3rem;
+}
+
+.hero {
+    background: linear-gradient(135deg, #142B45, #28618A);
+    padding: 38px 20px;
+    border-radius: 18px;
+    text-align: center;
+    margin-bottom: 28px;
+}
+
+.hero-title {
+    color: #FFFFFF !important;
+    font-size: 34px;
+    font-weight: 900;
+    letter-spacing: 1px;
+}
+
+.hero-subtitle {
+    color: #FFFFFF !important;
+    font-size: 17px;
+    margin-top: 12px;
+    font-weight: 600;
+}
+
+.section-title {
+    color: #142B45;
+    font-size: 23px;
+    font-weight: 800;
+    margin-bottom: 12px;
 }
 
 .stTextInput input {
+    background: #FFFFFF !important;
     color: #111827 !important;
-    background-color: #FFFFFF !important;
     border: 1px solid #64748B !important;
+    border-radius: 9px !important;
     font-size: 17px !important;
+    min-height: 48px;
+}
+
+.stTextInput label {
+    color: #172033 !important;
+    font-weight: 700 !important;
 }
 
 .stButton button {
-    background-color: #174E7A !important;
+    background: #174E7A !important;
     color: #FFFFFF !important;
-    border-radius: 8px;
     font-size: 17px !important;
-    font-weight: 700 !important;
-    min-height: 45px;
-    border: none;
+    font-weight: 800 !important;
+    border-radius: 9px !important;
+    min-height: 48px;
+    border: none !important;
 }
 
 .stButton button p {
     color: #FFFFFF !important;
 }
 
-.card {
+.result-card {
     background: #FFFFFF;
+    border: 1px solid #D5DEE8;
+    border-radius: 14px;
     padding: 18px;
-    border-radius: 12px;
-    border: 1px solid #D5DCE5;
-    margin-bottom: 14px;
+    margin: 14px 0;
 }
 
-.card-title {
+.product-name {
     color: #102A43;
-    font-size: 21px;
+    font-size: 22px;
     font-weight: 800;
+    margin-bottom: 10px;
 }
 
-.card-detail {
+.product-detail {
     color: #334155;
     font-size: 16px;
-    line-height: 1.7;
+    line-height: 1.8;
 }
 
-.card-quantity {
+.product-quantity {
     color: #075985;
     font-size: 25px;
-    font-weight: 800;
+    font-weight: 900;
+    margin-top: 12px;
 }
 
-@media (max-width: 768px) {
+@media(max-width: 768px) {
     .block-container {
-        padding-left: 1rem;
-        padding-right: 1rem;
+        padding: 1rem 0.8rem 2rem 0.8rem;
     }
-    h1 {
-        font-size: 27px !important;
+
+    .hero {
+        padding: 30px 12px;
     }
-    h2 {
-        font-size: 22px !important;
+
+    .hero-title {
+        font-size: 27px;
     }
-    .card-title {
+
+    .hero-subtitle {
+        font-size: 15px;
+    }
+
+    .product-name {
         font-size: 19px;
     }
-    .card-detail {
+
+    .product-detail {
         font-size: 16px;
     }
 }
@@ -105,14 +145,16 @@ h1, h2, h3 {
 """, unsafe_allow_html=True)
 
 
-# -----------------------------
-# โหลดข้อมูลจาก Google Sheets
-# -----------------------------
+# =====================================
+# LOAD GOOGLE SHEETS
+# =====================================
 @st.cache_data(ttl=60)
 def load_data():
     df = pd.read_csv(SHEET_URL)
 
-    # ใช้ข้อมูล 6 คอลัมน์แรกตามลำดับใน Google Sheets
+    if len(df.columns) < 6:
+        raise ValueError("Google Sheets ต้องมีข้อมูลอย่างน้อย 6 คอลัมน์")
+
     df = df.iloc[:, :6].copy()
 
     df.columns = [
@@ -126,7 +168,6 @@ def load_data():
 
     df = df.fillna("")
 
-    # แปลงจำนวนเป็นตัวเลข ไม่มีทศนิยม
     df["quantity"] = pd.to_numeric(
         df["quantity"], errors="coerce"
     ).fillna(0).apply(lambda x: int(x))
@@ -134,144 +175,141 @@ def load_data():
     return df
 
 
-# -----------------------------
-# เมนูหลัก
-# -----------------------------
-st.sidebar.title("📦 STORE EQUIPMENT")
+# =====================================
+# HEADER / COVER
+# =====================================
+st.markdown("""
+<div class="hero">
+    <div class="hero-title">📦 STORE EQUIPMENT</div>
+    <div class="hero-subtitle">
+        ระบบค้นหาและตรวจสอบอุปกรณ์ภายใน Store
+    </div>
+</div>
+""", unsafe_allow_html=True)
 
-page = st.sidebar.radio(
-    "เมนู",
-    ["หน้าปก", "ค้นหาอุปกรณ์"]
+
+# =====================================
+# SEARCH AREA
+# =====================================
+st.markdown(
+    '<div class="section-title">🔍 ค้นหาอุปกรณ์</div>',
+    unsafe_allow_html=True
 )
 
-# -----------------------------
-# หน้าปก
-# -----------------------------
-if page == "หน้าปก":
+keyword = st.text_input(
+    "ค้นหาจากชื่อหรือรหัสอุปกรณ์",
+    placeholder="กรอกรหัสหรือชื่ออุปกรณ์ที่ต้องการค้นหา...",
+    key="search_input"
+)
 
-    st.markdown("""
-    <div style="
-        background: linear-gradient(135deg,#142B45,#24577D);
-        padding: 55px 20px;
-        border-radius: 18px;
-        text-align: center;
-        margin-top: 35px;
-    ">
-        <div style="
-            font-size: 42px;
-            font-weight: 900;
-            color: white;
-        ">
-            📦 STORE EQUIPMENT
-        </div>
-        <div style="
-            font-size: 19px;
-            color: white;
-            margin-top: 18px;
-            font-weight: 600;
-        ">
-            ระบบค้นหาและตรวจสอบอุปกรณ์ภายใน Store
-        </div>
-    </div>
-    """, unsafe_allow_html=True)
+search_clicked = st.button(
+    "🔍 ค้นหา",
+    use_container_width=True
+)
 
-    st.write("")
-    st.info("เลือกเมนู 'ค้นหาอุปกรณ์' เพื่อเริ่มค้นหารายการ")
+# เก็บสถานะคำค้นหา เพื่อไม่ให้รายการแสดงก่อนกดค้นหา
+if "searched" not in st.session_state:
+    st.session_state.searched = False
 
-# -----------------------------
-# หน้าค้นหาอุปกรณ์
-# -----------------------------
-elif page == "ค้นหาอุปกรณ์":
+if search_clicked:
+    st.session_state.searched = True
+    st.session_state.last_keyword = keyword.strip()
 
-    st.title("🔍 ค้นหาอุปกรณ์")
-    st.write("ค้นหาด้วยรหัสอุปกรณ์ หรือชื่ออุปกรณ์")
 
-    keyword = st.text_input(
-        "ค้นหา",
-        placeholder="กรอกรหัสหรือชื่ออุปกรณ์..."
-    )
+# =====================================
+# SEARCH RESULTS
+# =====================================
+if st.session_state.searched:
 
-    search_clicked = st.button(
-        "🔍 ค้นหา",
-        use_container_width=True
-    )
+    search_text = st.session_state.get("last_keyword", "")
 
-    if search_clicked:
+    if not search_text:
+        st.warning("กรุณากรอกชื่อหรือรหัสอุปกรณ์ก่อนค้นหา")
 
-        if not keyword.strip():
-            st.warning("กรุณากรอกชื่อหรือรหัสอุปกรณ์ก่อนค้นหา")
+    else:
+        try:
+            df = load_data()
 
-        else:
-            try:
-                df = load_data()
+            search_text = search_text.lower()
 
-                # ค้นหาจากรหัส ชื่อ และรายละเอียด
-                mask = (
-                    df["code"].astype(str).str.contains(
-                        keyword, case=False, na=False
-                    )
-                    |
-                    df["name"].astype(str).str.contains(
-                        keyword, case=False, na=False
-                    )
-                    |
-                    df["detail"].astype(str).str.contains(
-                        keyword, case=False, na=False
-                    )
+            mask = (
+                df["code"].astype(str).str.lower().str.contains(
+                    search_text, na=False
+                )
+                |
+                df["name"].astype(str).str.lower().str.contains(
+                    search_text, na=False
+                )
+                |
+                df["detail"].astype(str).str.lower().str.contains(
+                    search_text, na=False
+                )
+            )
+
+            results = df[mask]
+
+            st.markdown("---")
+
+            if results.empty:
+                st.warning("ไม่พบอุปกรณ์ที่ค้นหา")
+
+            else:
+                st.success(
+                    f"พบอุปกรณ์ทั้งหมด {len(results)} รายการ"
                 )
 
-                results = df[mask]
+                for _, item in results.iterrows():
 
-                if len(results) == 0:
-                    st.warning("ไม่พบอุปกรณ์ที่ค้นหา")
-
-                else:
-                    st.success(
-                        f"พบอุปกรณ์ทั้งหมด {len(results)} รายการ"
+                    st.markdown(
+                        '<div class="result-card">',
+                        unsafe_allow_html=True
                     )
 
-                    for _, item in results.iterrows():
+                    col1, col2 = st.columns([1, 2])
 
-                        st.markdown('<div class="card">',
-                                    unsafe_allow_html=True)
+                    with col1:
+                        image_url = str(item["image_url"]).strip()
 
-                        col1, col2 = st.columns([1, 2])
-
-                        with col1:
-                            image_url = str(item["image_url"]).strip()
-
-                            if image_url.startswith(("http://", "https://")):
-                                st.image(
-                                    image_url,
-                                    use_container_width=True
-                                )
-                            else:
-                                st.write("📦 ไม่มีรูปภาพ")
-
-                        with col2:
+                        if image_url.startswith(("http://", "https://")):
+                            st.image(
+                                image_url,
+                                use_container_width=True
+                            )
+                        else:
                             st.markdown(
-                                f'<div class="card-title">{item["name"]}</div>',
+                                "📦 ไม่มีรูปภาพ",
                                 unsafe_allow_html=True
                             )
 
-                            st.markdown(
-                                f'<div class="card-detail">'
-                                f'รหัสอุปกรณ์: {item["code"]}<br>'
-                                f'รายละเอียด: {item["detail"]}'
-                                f'</div>',
-                                unsafe_allow_html=True
-                            )
+                    with col2:
+                        name = html.escape(str(item["name"]))
+                        code = html.escape(str(item["code"]))
+                        detail = html.escape(str(item["detail"]))
+                        unit = html.escape(str(item["unit"]))
+                        quantity = int(item["quantity"])
 
-                            st.markdown(
-                                f'<div class="card-quantity">'
-                                f'{item["quantity"]:,} '
-                                f'{item["unit"]}'
-                                f'</div>',
-                                unsafe_allow_html=True
-                            )
+                        st.markdown(
+                            f'<div class="product-name">{name}</div>',
+                            unsafe_allow_html=True
+                        )
 
-                        st.markdown('</div>', unsafe_allow_html=True)
+                        st.markdown(
+                            f'<div class="product-detail">'
+                            f'รหัสอุปกรณ์: {code}<br>'
+                            f'รายละเอียด: {detail}'
+                            f'</div>',
+                            unsafe_allow_html=True
+                        )
 
-            except Exception as e:
-                st.error("ไม่สามารถโหลดข้อมูลได้ กรุณาตรวจสอบ Google Sheets")
-                st.caption(str(e))
+                        st.markdown(
+                            f'<div class="product-quantity">'
+                            f'{quantity:,} {unit}'
+                            f'</div>',
+                            unsafe_allow_html=True
+                        )
+
+                    st.markdown("</div>", unsafe_allow_html=True)
+
+        except Exception as e:
+            st.error("ไม่สามารถโหลดข้อมูลจาก Google Sheets ได้")
+            st.caption(str(e))

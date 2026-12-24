@@ -2,49 +2,117 @@
 import streamlit as st
 import pandas as pd
 
-# ==================================
-# CONFIGURATION
-# ==================================
-
-SHEET_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vSutaIbSQGZFtuj7el4sar2_iFPnD7jL1x2UAPxduc4YyD1Gw3UCY1SWUpQDbgEqoglU7a8Rk3iLj3s/pub?output=csv"
-
+# -----------------------------
+# ตั้งค่าหน้าเว็บ
+# -----------------------------
 st.set_page_config(
     page_title="STORE EQUIPMENT",
     page_icon="📦",
     layout="wide"
 )
 
-# ==================================
-# DESIGN
-# ==================================
+SHEET_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vSutaIbSQGZFtuj7el4sar2_iFPnD7jL1x2UAPxduc4YyD1Gw3UCY1SWUpQDbgEqoglU7a8Rk3iLj3s/pub?output=csv"
 
+# -----------------------------
+# ปรับแต่งตัวอักษรและสี
+# -----------------------------
 st.markdown("""
 <style>
+html, body, [class*="css"] {
+    color: #172033 !important;
+    font-family: Arial, sans-serif;
+}
+
 .stApp {
-    background-color: #f4f6f9;
+    background-color: #F4F6F9;
 }
-.block-container {
-    padding-top: 2rem;
+
+p, label, span, div {
+    color: #172033;
 }
-h1 {
-    color: #183153;
+
+h1, h2, h3 {
+    color: #142B45 !important;
+    font-weight: 800 !important;
+}
+
+.stTextInput input {
+    color: #111827 !important;
+    background-color: #FFFFFF !important;
+    border: 1px solid #64748B !important;
+    font-size: 17px !important;
+}
+
+.stButton button {
+    background-color: #174E7A !important;
+    color: #FFFFFF !important;
+    border-radius: 8px;
+    font-size: 17px !important;
+    font-weight: 700 !important;
+    min-height: 45px;
+    border: none;
+}
+
+.stButton button p {
+    color: #FFFFFF !important;
+}
+
+.card {
+    background: #FFFFFF;
+    padding: 18px;
+    border-radius: 12px;
+    border: 1px solid #D5DCE5;
+    margin-bottom: 14px;
+}
+
+.card-title {
+    color: #102A43;
+    font-size: 21px;
+    font-weight: 800;
+}
+
+.card-detail {
+    color: #334155;
+    font-size: 16px;
+    line-height: 1.7;
+}
+
+.card-quantity {
+    color: #075985;
+    font-size: 25px;
+    font-weight: 800;
+}
+
+@media (max-width: 768px) {
+    .block-container {
+        padding-left: 1rem;
+        padding-right: 1rem;
+    }
+    h1 {
+        font-size: 27px !important;
+    }
+    h2 {
+        font-size: 22px !important;
+    }
+    .card-title {
+        font-size: 19px;
+    }
+    .card-detail {
+        font-size: 16px;
+    }
 }
 </style>
 """, unsafe_allow_html=True)
 
-# ==================================
-# LOAD GOOGLE SHEETS
-# ==================================
 
+# -----------------------------
+# โหลดข้อมูลจาก Google Sheets
+# -----------------------------
 @st.cache_data(ttl=60)
 def load_data():
-
     df = pd.read_csv(SHEET_URL)
 
-    # ใช้หัวตารางตามลำดับ A-F
-    if len(df.columns) < 6:
-        raise ValueError("Google Sheets ต้องมีข้อมูลอย่างน้อย 6 คอลัมน์")
-
+    # ใช้ข้อมูล 6 คอลัมน์แรกตามลำดับใน Google Sheets
     df = df.iloc[:, :6].copy()
 
     df.columns = [
@@ -56,136 +124,154 @@ def load_data():
         "image_url"
     ]
 
-    return df.fillna("")
+    df = df.fillna("")
+
+    # แปลงจำนวนเป็นตัวเลข ไม่มีทศนิยม
+    df["quantity"] = pd.to_numeric(
+        df["quantity"], errors="coerce"
+    ).fillna(0).apply(lambda x: int(x))
+
+    return df
 
 
-# ==================================
-# HEADER
-# ==================================
+# -----------------------------
+# เมนูหลัก
+# -----------------------------
+st.sidebar.title("📦 STORE EQUIPMENT")
 
-st.title("📦 STORE EQUIPMENT")
-st.caption("ระบบค้นหาและตรวจสอบอุปกรณ์ภายใน Store")
-
-st.divider()
-
-# ==================================
-# DATA
-# ==================================
-
-try:
-    df = load_data()
-
-except Exception as e:
-    st.error("ไม่สามารถเชื่อมต่อ Google Sheets ได้")
-    st.code(str(e))
-    st.stop()
-
-# ==================================
-# SUMMARY
-# ==================================
-
-total_items = len(df)
-
-total_quantity = pd.to_numeric(
-    df["quantity"], errors="coerce"
-).fillna(0).sum()
-
-col1, col2 = st.columns(2)
-
-col1.metric("📋 รายการอุปกรณ์", total_items)
-
-col2.metric("📦 จำนวนรวม", f"{total_quantity:,.0f}")
-
-st.divider()
-
-# ==================================
-# SEARCH
-# ==================================
-
-st.subheader("🔎 ค้นหาอุปกรณ์")
-
-keyword = st.text_input(
-    "ค้นหาสิ่งของ",
-    placeholder="ค้นหาด้วยชื่อสินค้า หรือ Code..."
+page = st.sidebar.radio(
+    "เมนู",
+    ["หน้าปก", "ค้นหาอุปกรณ์"]
 )
 
-# ==================================
-# FILTER
-# ==================================
+# -----------------------------
+# หน้าปก
+# -----------------------------
+if page == "หน้าปก":
 
-result = df.copy()
+    st.markdown("""
+    <div style="
+        background: linear-gradient(135deg,#142B45,#24577D);
+        padding: 55px 20px;
+        border-radius: 18px;
+        text-align: center;
+        margin-top: 35px;
+    ">
+        <div style="
+            font-size: 42px;
+            font-weight: 900;
+            color: white;
+        ">
+            📦 STORE EQUIPMENT
+        </div>
+        <div style="
+            font-size: 19px;
+            color: white;
+            margin-top: 18px;
+            font-weight: 600;
+        ">
+            ระบบค้นหาและตรวจสอบอุปกรณ์ภายใน Store
+        </div>
+    </div>
+    """, unsafe_allow_html=True)
 
-if keyword.strip():
+    st.write("")
+    st.info("เลือกเมนู 'ค้นหาอุปกรณ์' เพื่อเริ่มค้นหารายการ")
 
-    mask = result.astype(str).apply(
-        lambda col: col.str.contains(
-            keyword.strip(),
-            case=False,
-            regex=False,
-            na=False
-        )
-    ).any(axis=1)
+# -----------------------------
+# หน้าค้นหาอุปกรณ์
+# -----------------------------
+elif page == "ค้นหาอุปกรณ์":
 
-    result = result[mask]
+    st.title("🔍 ค้นหาอุปกรณ์")
+    st.write("ค้นหาด้วยรหัสอุปกรณ์ หรือชื่ออุปกรณ์")
 
-# ==================================
-# DISPLAY
-# ==================================
+    keyword = st.text_input(
+        "ค้นหา",
+        placeholder="กรอกรหัสหรือชื่ออุปกรณ์..."
+    )
 
-st.subheader("รายการอุปกรณ์ใน Store")
+    search_clicked = st.button(
+        "🔍 ค้นหา",
+        use_container_width=True
+    )
 
-st.caption(f"พบทั้งหมด {len(result)} รายการ")
+    if search_clicked:
 
-if result.empty:
+        if not keyword.strip():
+            st.warning("กรุณากรอกชื่อหรือรหัสอุปกรณ์ก่อนค้นหา")
 
-    st.info("ไม่พบรายการอุปกรณ์")
+        else:
+            try:
+                df = load_data()
 
-else:
-
-    for _, item in result.iterrows():
-
-        with st.container(border=True):
-
-            left, right = st.columns([1, 3])
-
-            with left:
-
-                img = str(item["image_url"]).strip()
-
-                if img.startswith(("https://", "http://")):
-
-                    st.image(
-                        img,
-                        use_container_width=True
+                # ค้นหาจากรหัส ชื่อ และรายละเอียด
+                mask = (
+                    df["code"].astype(str).str.contains(
+                        keyword, case=False, na=False
                     )
-
-                else:
-                    st.markdown("# 📦")
-
-            with right:
-
-                st.subheader(str(item["name"]))
-
-                st.caption(f"CODE: {item['code']}")
-
-                st.markdown(
-                    f"**จำนวน:** {item['quantity']} {item['unit']}"
+                    |
+                    df["name"].astype(str).str.contains(
+                        keyword, case=False, na=False
+                    )
+                    |
+                    df["detail"].astype(str).str.contains(
+                        keyword, case=False, na=False
+                    )
                 )
 
-                if str(item["detail"]).strip():
+                results = df[mask]
 
-                    with st.expander("ดูรายละเอียด"):
-                        st.write(item["detail"])
+                if len(results) == 0:
+                    st.warning("ไม่พบอุปกรณ์ที่ค้นหา")
 
-# ==================================
-# REFRESH
-# ==================================
+                else:
+                    st.success(
+                        f"พบอุปกรณ์ทั้งหมด {len(results)} รายการ"
+                    )
 
-st.divider()
+                    for _, item in results.iterrows():
 
-if st.button("🔄 รีเฟรชข้อมูล"):
+                        st.markdown('<div class="card">',
+                                    unsafe_allow_html=True)
 
-    load_data.clear()
-    st.rerun()
+                        col1, col2 = st.columns([1, 2])
 
-st.caption("STORE EQUIPMENT | Inventory System")
+                        with col1:
+                            image_url = str(item["image_url"]).strip()
+
+                            if image_url.startswith(("http://", "https://")):
+                                st.image(
+                                    image_url,
+                                    use_container_width=True
+                                )
+                            else:
+                                st.write("📦 ไม่มีรูปภาพ")
+
+                        with col2:
+                            st.markdown(
+                                f'<div class="card-title">{item["name"]}</div>',
+                                unsafe_allow_html=True
+                            )
+
+                            st.markdown(
+                                f'<div class="card-detail">'
+                                f'รหัสอุปกรณ์: {item["code"]}<br>'
+                                f'รายละเอียด: {item["detail"]}'
+                                f'</div>',
+                                unsafe_allow_html=True
+                            )
+
+                            st.markdown(
+                                f'<div class="card-quantity">'
+                                f'{item["quantity"]:,} '
+                                f'{item["unit"]}'
+                                f'</div>',
+                                unsafe_allow_html=True
+                            )
+
+                        st.markdown('</div>', unsafe_allow_html=True)
+
+            except Exception as e:
+                st.error("ไม่สามารถโหลดข้อมูลได้ กรุณาตรวจสอบ Google Sheets")
+                st.caption(str(e))
